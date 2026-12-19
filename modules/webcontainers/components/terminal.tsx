@@ -132,7 +132,13 @@ TerminalComponent = forwardRef<TerminalRef, TerminalProps>(({
     historyIndex.current = -1;
 
     try {
-      // Handle built-in commands
+      if (command.trim() === "help") {
+        term.current.writeln("\r\nAvailable built-in commands: help, clear, history");
+        term.current.writeln("WebContainer commands: ls, cat, node, npm, npx");
+        writePrompt();
+        return;
+      }
+
       if (command.trim() === "clear") {
         term.current.clear();
         writePrompt();

@@ -206,14 +206,20 @@ export default function ProjectTable({
                 </TableCell>
                 <TableCell>
                   <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-full overflow-hidden">
-                      <Image
-                        src={project.user.image || "/placeholder.svg"}
-                        alt={project.user.name || "User"}
-                        width={32}
-                        height={32}
-                        className="object-cover"
-                      />
+                    <div className="w-8 h-8 rounded-full overflow-hidden bg-zinc-800 flex items-center justify-center text-xs font-semibold text-zinc-200">
+                      {project.user.image ? (
+                        <Image
+                          src={project.user.image}
+                          alt={project.user.name || "User"}
+                          width={32}
+                          height={32}
+                          className="object-cover"
+                        />
+                      ) : (
+                        <span>
+                          {(project.user.name || "U").charAt(0).toUpperCase()}
+                        </span>
+                      )}
                     </div>
                     <span className="text-sm">{project.user.name}</span>
                   </div>

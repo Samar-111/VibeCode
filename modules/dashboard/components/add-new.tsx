@@ -13,28 +13,26 @@ import { createPlayground } from "../actions";
 
 const AddNewButton = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
- const [selectedTemplate, setSelectedTemplate] = useState<{
+  const router = useRouter();
+
+  const handleSubmit = async (data: {
     title: string;
     template: "REACT" | "NEXTJS" | "EXPRESS" | "VUE" | "HONO" | "ANGULAR";
     description?: string;
-  } | null>(null)
-  const router = useRouter()
-
-
-  const handleSubmit = async (data:{
-      title: string;
-    template: "REACT" | "NEXTJS" | "EXPRESS" | "VUE" | "HONO" | "ANGULAR";
-    description?: string;
-  })=>{
-    setSelectedTemplate(data)
-
-    const res = await createPlayground(data);
-    toast.success("Playground Created successfully"
-      
-    )
-    setIsModalOpen(false)
-    router.push(`/playground/${res?.id}`)
-  }
+  }) => {
+    try {
+      const res = await createPlayground(data);
+      if (!res?.id) {
+        toast.error("Failed to create playground");
+        return;
+      }
+      toast.success("Playground Created successfully");
+      setIsModalOpen(false);
+      router.push(`/playground/${res.id}`);
+    } catch {
+      toast.error("Failed to create playground");
+    }
+  };
 
 
   return (

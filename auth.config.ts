@@ -1,17 +1,28 @@
-import GitHub from "next-auth/providers/github"
-import Google from "next-auth/providers/google"
-import type { NextAuthConfig } from "next-auth"
+import GitHub from "next-auth/providers/github";
+import Google from "next-auth/providers/google";
+import Credentials from "next-auth/providers/credentials";
+import type { NextAuthConfig } from "next-auth";
 
-export default{
-    providers:[
-        GitHub({
-            clientId:process.env.AUTH_GITHUB_ID,
-            clientSecret:process.env.AUTH_GITHUB_SECRET,
-            issuer: "https://github.com/login/oauth",
-        }),
-        Google({
-            clientId:process.env.AUTH_GOOGLE_ID,
-            clientSecret:process.env.AUTH_GOOGLE_SECRET,
-        })
-    ]
-} satisfies NextAuthConfig
+export default {
+  trustHost: true,
+  providers: [
+    GitHub({
+      clientId: process.env.AUTH_GITHUB_ID,
+      clientSecret: process.env.AUTH_GITHUB_SECRET,
+      issuer: "https://github.com/login/oauth",
+    }),
+    Google({
+      clientId: process.env.AUTH_GOOGLE_ID,
+      clientSecret: process.env.AUTH_GOOGLE_SECRET,
+    }),
+    Credentials({
+      credentials: {
+        email: { label: "Email", type: "email" },
+        password: { label: "Password", type: "password" },
+      },
+      async authorize() {
+        return null;
+      },
+    }),
+  ],
+} satisfies NextAuthConfig;

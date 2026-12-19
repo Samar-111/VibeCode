@@ -9,39 +9,65 @@ export function findFilePath(
     if ("folderName" in item) {
       const res = findFilePath(file, item, [...pathSoFar, item.folderName]);
       if (res) return res;
-    } else {
-      if (
-        item.filename === file.filename &&
-        item.fileExtension === file.fileExtension
-      ) {
-        return [
-          ...pathSoFar,
-          item.filename + (item.fileExtension ? "." + item.fileExtension : ""),
-        ].join("/");
-      }
+    } else if (item === file) {
+      return [
+        ...pathSoFar,
+        item.filename + (item.fileExtension ? "." + item.fileExtension : ""),
+      ].join("/");
+    }
+  }
+
+  for (const item of folder.items) {
+    if ("folderName" in item) {
+      const res = findFilePath(file, item, [...pathSoFar, item.folderName]);
+      if (res) return res;
+    } else if (
+      item.filename === file.filename &&
+      item.fileExtension === file.fileExtension
+    ) {
+      return [
+        ...pathSoFar,
+        item.filename + (item.fileExtension ? "." + item.fileExtension : ""),
+      ].join("/");
     }
   }
   return null;
 }
 
-
-
-/**
- * Generates a unique file ID based on file location in folder structure
- * @param file The template file
- * @param rootFolder The root template folder containing all files
- * @returns A unique file identifier including full path
- */
-export const generateFileId = (file: TemplateFile, rootFolder: TemplateFolder): string => {
-  // Find the file's path in the folder structure
-  const path = findFilePath(file, rootFolder)?.replace(/^\/+/, '') || '';
-  
-  // Handle empty/undefined file extension
+export const generateFileId = (
+  file: TemplateFile,
+  rootFolder: TemplateFolder
+): string => {
+  const path = findFilePath(file, rootFolder)?.replace(/^\/+/, "") || "";
   const extension = file.fileExtension?.trim();
-  const extensionSuffix = extension ? `.${extension}` : '';
+  const extensionSuffix = extension ? `.${extension}` : "";
 
-  // Combine path and filename
-  return path
-    ? `${path}/${file.filename}${extensionSuffix}`
-    : `${file.filename}${extensionSuffix}`;
+  return path || `${file.filename}${extensionSuffix}`;
+};
+
+export function updateFileContentAtPath(
+  folder: TemplateFolder,
+  targetPath: string,
+  newContent: string,
+  currentPath: string[] = []
+): TemplateFolder {
+  return {
+    ...folder,
+    items: folder.items.map((item) => {
+      if ("folderName" in item) {
+        return updateFileContentAtPath(item, targetPath, newContent, [
+          ...currentPath,
+          item.folderName,
+        ]);
+      }
+      const itemFullName = item.fileExtension
+        ? `${item.filename}.${item.fileExtension}`
+        : item.filename;
+      const itemPath = [...currentPath, itemFullName].join("/");
+      if (itemPath === targetPath) {
+        return { ...item, content: newContent };
+      }
+      return item;
+    }),
+  };
 }

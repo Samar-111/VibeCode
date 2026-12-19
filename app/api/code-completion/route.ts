@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { generateText } from "@/lib/ai";
-
+import { AiNotConfiguredError, generateText } from "@/lib/ai";
+import { currentUser } from "@/modules/auth/actions";
+import { checkRateLimit, getGuestRateLimitKey } from "@/lib/rate-limit";
 
 interface CodeSuggestionRequest {
   fileContent: string;
@@ -25,15 +26,45 @@ interface CodeContext {
 
 export async function POST(request: NextRequest) {
   try {
-    const body: CodeSuggestionRequest = await request.json();
+    const user = await currentUser();
+    const isGuest = !user?.id;
 
+    if (isGuest) {
+      const rateLimit = checkRateLimit(
+        getGuestRateLimitKey(request, "completion"),
+        30,
+        15 * 60 * 1000
+      );
+      if (!rateLimit.allowed) {
+        return NextResponse.json(
+          {
+            error: `Guest autocomplete rate limit reached. Try again in ${rateLimit.resetInSeconds}s or sign up.`,
+            code: "RATE_LIMITED",
+          },
+          { status: 429 }
+        );
+      }
+    }
+
+    const body: CodeSuggestionRequest = await request.json();
     const { fileContent, cursorLine, cursorColumn, suggestionType, fileName } =
       body;
 
-    // Validate input
-    if (!fileContent || cursorLine < 0 || cursorColumn < 0 || !suggestionType) {
+    if (
+      typeof fileContent !== "string" ||
+      cursorLine < 0 ||
+      cursorColumn < 0 ||
+      !suggestionType
+    ) {
       return NextResponse.json(
         { error: "Invalid input parameters" },
+        { status: 400 }
+      );
+    }
+
+    if (isGuest && fileContent.length > 20000) {
+      return NextResponse.json(
+        { error: "File exceeds guest AI completion input size limit" },
         { status: 400 }
       );
     }
@@ -46,8 +77,11 @@ export async function POST(request: NextRequest) {
     );
 
     const prompt = buildPrompt(context, suggestionType);
-
-    const suggestion = await generateSuggestion(prompt);
+    const suggestion = await generateText(prompt, {
+      temperature: 0.7,
+      maxTokens: 300,
+      userId: user?.id ?? null,
+    });
 
     return NextResponse.json({
       suggestion,
@@ -60,9 +94,17 @@ export async function POST(request: NextRequest) {
       },
     });
   } catch (error) {
-    console.error("Context analysis error:", error);
+    if (error instanceof AiNotConfiguredError) {
+      return NextResponse.json(
+        { error: error.message, code: error.code },
+        { status: 400 }
+      );
+    }
+    console.error("Code completion error:", error);
     return NextResponse.json(
-      { error: "Internal server error", message: error instanceof Error ? error.message : "Unknown error" },
+      {
+        error: "Internal server error",
+      },
       { status: 500 }
     );
   }
@@ -76,8 +118,6 @@ function analyzeCodeContext(
 ): CodeContext {
   const lines = content.split("\n");
   const currentLine = lines[line] || "";
-
-  // Get surrounding context (10 lines before and after)
   const contextRadius = 10;
   const startLine = Math.max(0, line - contextRadius);
   const endLine = Math.min(lines.length, line + contextRadius);
@@ -85,11 +125,8 @@ function analyzeCodeContext(
   const beforeContext = lines.slice(startLine, line).join("\n");
   const afterContext = lines.slice(line + 1, endLine).join("\n");
 
-  // Detect language and framework
   const language = detectLanguage(content, fileName);
   const framework = detectFramework(content);
-
-  // Analyze code patterns
   const isInFunction = detectInFunction(lines, line);
   const isInClass = detectInClass(lines, line);
   const isAfterComment = detectAfterComment(currentLine, column);
@@ -138,16 +175,6 @@ Instructions:
 Generate suggestion:`;
 }
 
-async function generateSuggestion(prompt: string): Promise<string> {
-  try {
-    return await generateText(prompt, { temperature: 0.7, maxTokens: 300 });
-  } catch (error) {
-    console.error("AI generation error:", error);
-    return "// AI suggestion unavailable";
-  }
-}
-
-// Helper functions for code analysis
 function detectLanguage(content: string, fileName?: string): string {
   if (fileName) {
     const ext = fileName.split(".").pop()?.toLowerCase();
@@ -161,11 +188,12 @@ function detectLanguage(content: string, fileName?: string): string {
       go: "Go",
       rs: "Rust",
       php: "PHP",
+      html: "HTML",
+      css: "CSS",
     };
     if (ext && extMap[ext]) return extMap[ext];
   }
 
-  // Content-based detection
   if (content.includes("interface ") || content.includes(": string"))
     return "TypeScript";
   if (content.includes("def ") || content.includes("import ")) return "Python";

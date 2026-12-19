@@ -1,9 +1,11 @@
 import NextAuth from "next-auth";
+import { NextResponse } from "next/server";
 
 import {
   DEFAULT_LOGIN_REDIRECT,
   apiAuthPrefix,
   publicRoutes,
+  publicApiRoutes,
   authRoutes,
 } from "@/routes";
 import authConfig from "./auth.config";
@@ -12,21 +14,22 @@ const { auth } = NextAuth(authConfig);
 
 export default auth((req) => {
   const { nextUrl } = req;
-  
-  const isDevBypass = process.env.AUTH_GITHUB_ID === "dummy";
-  if (isDevBypass) {
-    return null;
-  }
-
   const isLoggedIn = !!req.auth;
 
   const isApiAuthRoute = nextUrl.pathname.startsWith(apiAuthPrefix);
-
+  const isApiRoute = nextUrl.pathname.startsWith("/api/");
+  const isPublicApiRoute = publicApiRoutes.includes(nextUrl.pathname);
   const isPublicRoute = publicRoutes.includes(nextUrl.pathname);
-
   const isAuthRoute = authRoutes.includes(nextUrl.pathname);
 
   if (isApiAuthRoute) {
+    return null;
+  }
+
+  if (isApiRoute) {
+    if (!isLoggedIn && !isPublicApiRoute) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
     return null;
   }
 
@@ -38,13 +41,14 @@ export default auth((req) => {
   }
 
   if (!isLoggedIn && !isPublicRoute) {
-    return Response.redirect(new URL("/auth/sign-in", req.url));
+    const signInUrl = new URL("/auth/sign-in", req.url);
+    signInUrl.searchParams.set("callbackUrl", nextUrl.pathname);
+    return Response.redirect(signInUrl);
   }
 
   return null;
 });
 
 export const config = {
-  // copied from clerk
   matcher: ["/((?!.+\\.[\\w]+$|_next).*)", "/", "/(api|trpc)(.*)"],
 };

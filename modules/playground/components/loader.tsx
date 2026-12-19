@@ -5,19 +5,20 @@ interface LoadingStepProps {
   step: number;
   label: string;
 }
+
 const LoadingStep: React.FC<LoadingStepProps> = ({
   currentStep,
   step,
   label,
 }) => (
-  <div className="flex items-center gap-2 mb-2 justify-center h-screen">
+  <div className="flex items-center gap-3 py-2">
     <div
       className={`rounded-full p-1 ${
         currentStep === step
-          ? "bg-red-100"
+          ? "bg-red-100 dark:bg-red-950"
           : currentStep > step
-          ? "bg-green-100"
-          : "bg-gray-100"
+          ? "bg-green-100 dark:bg-green-950"
+          : "bg-gray-100 dark:bg-zinc-800"
       }`}
     >
       {currentStep > step ? (
@@ -37,16 +38,16 @@ const LoadingStep: React.FC<LoadingStepProps> = ({
       ) : currentStep === step ? (
         <Loader2 className="h-4 w-4 text-red-500 animate-spin" />
       ) : (
-        <div className="h-4 w-4 rounded-full bg-gray-300" />
+        <div className="h-4 w-4 rounded-full bg-gray-300 dark:bg-zinc-600" />
       )}
     </div>
     <span
       className={`text-sm ${
         currentStep === step
-          ? "text-red-600 font-medium"
+          ? "text-red-600 dark:text-red-400 font-medium"
           : currentStep > step
-          ? "text-green-600"
-          : "text-gray-500"
+          ? "text-green-600 dark:text-green-400"
+          : "text-gray-500 dark:text-zinc-400"
       }`}
     >
       {label}

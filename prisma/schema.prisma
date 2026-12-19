@@ -24,12 +24,15 @@ model User {
   name     String?
   email    String    @unique
   image    String?
+  passwordHash String?
+  editorPreferences Json?
   accounts Account[]
   role     UserRole  @default(USER)
 
   myPlaground Playground[]
   staredPlayground StarMark[]
   chatMessages ChatMessage[]
+  aiConfig UserAiConfig?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -104,11 +107,26 @@ model TemplateFile {
 model ChatMessage {
   id  String @id @default(cuid()) @map("_id")
   userId String 
-  role   String  // "user" or "assitant"
+  role   String
   content String
   createdAt DateTime  @default(now())
 
   user  User @relation(fields: [userId] , references: [id] , onDelete: Cascade)
 
   @@index([userId])
-} 
+}
+
+model UserAiConfig {
+  id                 String   @id @default(cuid()) @map("_id")
+  userId             String   @unique
+  preferredProvider  String   @default("gemini")
+  preferredModel     String?
+  geminiApiKeyEnc    String?
+  openaiApiKeyEnc    String?
+  anthropicApiKeyEnc String?
+  ollamaEndpoint     String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}

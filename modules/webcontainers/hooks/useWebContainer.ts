@@ -1,45 +1,67 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { WebContainer } from "@webcontainer/api";
 import { TemplateFolder } from "@/modules/playground/lib/path-to-json";
 
+let sharedWebContainer: WebContainer | null = null;
+let sharedBootPromise: Promise<WebContainer> | null = null;
+
 interface UseWebContainerProps {
-  templateData: TemplateFolder;
+  templateData: TemplateFolder | null;
 }
 
-interface UseWebContaierReturn {
+interface UseWebContainerReturn {
   serverUrl: string | null;
   isLoading: boolean;
   error: string | null;
   instance: WebContainer | null;
   writeFileSync: (path: string, content: string) => Promise<void>;
-  destory: () => void;
+  destroy: () => void;
 }
 
 export const useWebContainer = ({
   templateData,
-}: UseWebContainerProps): UseWebContaierReturn => {
+}: UseWebContainerProps): UseWebContainerReturn => {
+  void templateData;
   const [serverUrl, setServerUrl] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [instance, setInstance] = useState<WebContainer | null>(null);
+  const instanceRef = useRef<WebContainer | null>(null);
 
   useEffect(() => {
     let mounted = true;
 
     async function initializeWebContainer() {
       try {
-        const webcontainerInstance = await WebContainer.boot();
+        if (sharedWebContainer) {
+          sharedWebContainer.teardown();
+          sharedWebContainer = null;
+        }
 
-        if (!mounted) return;
+        if (!sharedBootPromise) {
+          sharedBootPromise = WebContainer.boot();
+        }
 
+        const webcontainerInstance = await sharedBootPromise;
+        sharedBootPromise = null;
+
+        if (!mounted) {
+          webcontainerInstance.teardown();
+          sharedWebContainer = null;
+          return;
+        }
+
+        sharedWebContainer = webcontainerInstance;
+        instanceRef.current = webcontainerInstance;
         setInstance(webcontainerInstance);
         setIsLoading(false);
-      } catch (error) {
-        console.error("Failed to initialize WebContainer:", error);
+      } catch (err) {
+        sharedBootPromise = null;
+        console.error("Failed to initialize WebContainer:", err);
         if (mounted) {
           setError(
-            error instanceof Error
-              ? error.message
+            err instanceof Error
+              ? err.message
               : "Failed to initialize WebContainer"
           );
           setIsLoading(false);
@@ -51,15 +73,20 @@ export const useWebContainer = ({
 
     return () => {
       mounted = false;
-      if (instance) {
-        instance.teardown();
+      if (instanceRef.current) {
+        instanceRef.current.teardown();
+        if (sharedWebContainer === instanceRef.current) {
+          sharedWebContainer = null;
+        }
+        instanceRef.current = null;
       }
     };
   }, []);
 
   const writeFileSync = useCallback(
     async (path: string, content: string): Promise<void> => {
-      if (!instance) {
+      const targetInstance = instanceRef.current || instance;
+      if (!targetInstance) {
         throw new Error("WebContainer instance is not available");
       }
 
@@ -68,10 +95,10 @@ export const useWebContainer = ({
         const folderPath = pathParts.slice(0, -1).join("/");
 
         if (folderPath) {
-          await instance.fs.mkdir(folderPath, { recursive: true }); // Create folder structure recursively
+          await targetInstance.fs.mkdir(folderPath, { recursive: true });
         }
 
-        await instance.fs.writeFile(path, content);
+        await targetInstance.fs.writeFile(path, content);
       } catch (err) {
         const errorMessage =
           err instanceof Error ? err.message : "Failed to write file";
@@ -82,13 +109,18 @@ export const useWebContainer = ({
     [instance]
   );
 
-  const destory = useCallback(()=>{
-    if(instance){
-        instance.teardown()
-        setInstance(null);
-        setServerUrl(null)
+  const destroy = useCallback(() => {
+    const targetInstance = instanceRef.current || instance;
+    if (targetInstance) {
+      targetInstance.teardown();
+      if (sharedWebContainer === targetInstance) {
+        sharedWebContainer = null;
+      }
+      instanceRef.current = null;
+      setInstance(null);
+      setServerUrl(null);
     }
-  },[instance])
+  }, [instance]);
 
-  return {serverUrl , isLoading , error , instance , writeFileSync , destory}
+  return { serverUrl, isLoading, error, instance, writeFileSync, destroy };
 };
