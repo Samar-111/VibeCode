@@ -59,64 +59,63 @@ VibeCode follows a **hybrid browser-cloud architecture** built on **Next.js 15 A
 
 ```mermaid
 flowchart TB
-    subgraph Browser["Browser Client (React 19 + Next.js App Router)"]
-        UI_Dash["Dashboard UI (app/dashboard/page.tsx)"]
-        subgraph IDE["IDE Workspace (app/playground/[id]/page.tsx)"]
-            Explorer["File Explorer & Tabs (Zustand: useFileExplorer)"]
-            Monaco["Monaco Editor + Inline AI (useAISuggestions)"]
-            ChatUI["AI Chat Side Panel (AIChatSidePanel)"]
-            subgraph Sandbox["WebContainer Sandbox (@webcontainer/api)"]
-                VFS["Virtual Filesystem & Node.js Runtime"]
-                Term["xterm.js Terminal (TerminalComponent)"]
-                Preview["Live App Preview (iframe)"]
-            end
-        end
+    subgraph Browser["Browser Client"]
+        UI_Dash["Dashboard UI - app/dashboard/page.tsx"]
+        Explorer["File Explorer & Tabs - Zustand useFileExplorer"]
+        Monaco["Monaco Editor & Inline AI - useAISuggestions"]
+        ChatUI["AI Chat Side Panel - AIChatSidePanel"]
     end
 
-    subgraph Edge["Next.js Edge & HTTP Security Layer"]
-        MW["Auth Middleware (middleware.ts + auth.config.ts)"]
-        Headers["COOP/COEP Headers (next.config.ts)"]
+    subgraph Sandbox["WebContainer Sandbox"]
+        VFS["Virtual Filesystem & Node.js Runtime"]
+        Term["xterm.js Terminal - TerminalComponent"]
+        Preview["Live App Preview - iframe"]
     end
 
-    subgraph Server["Next.js 15 Backend (Route Handlers & Server Actions)"]
-        AuthHandler["Auth API (/api/auth/[...nextauth] + auth.ts)"]
-        TemplateAPI["Template Loader (GET /api/template/[id])"]
-        CompletionAPI["AI Completion (POST /api/code-completion)"]
-        ChatAPI["AI Chat (POST /api/chat)"]
-        Actions["Server Actions (modules/*/actions)"]
-        AIGateway["Unified AI Gateway (lib/ai.ts)"]
+    subgraph Edge["Edge & HTTP Security Layer"]
+        MW["Auth Middleware - middleware.ts & auth.config.ts"]
+        Headers["COOP & COEP Headers - next.config.ts"]
     end
 
-    subgraph External["External Services & Persistence"]
+    subgraph Server["Next.js 15 Backend"]
+        AuthHandler["Auth API - /api/auth/nextauth & auth.ts"]
+        TemplateAPI["Template Loader - GET /api/template/:id"]
+        CompletionAPI["AI Completion - POST /api/code-completion"]
+        ChatAPI["AI Chat - POST /api/chat"]
+        Actions["Server Actions - dashboard, playground, auth"]
+        AIGateway["Unified AI Gateway - lib/ai.ts"]
+    end
+
+    subgraph External["External Services & Database"]
         OAuth["GitHub & Google OAuth 2.0"]
-        Gemini["Google Gemini API (gemini-2.5-flash)"]
-        Ollama["Local Ollama Fallback (codellama:latest)"]
-        DB[("MongoDB Atlas / Local (Prisma ORM: lib/db.ts)")]
-        Starters["Starter Templates (vibecode-starters/*)"]
+        Gemini["Google Gemini API - gemini-2.5-flash"]
+        Ollama["Local Ollama Fallback - codellama:latest"]
+        DB[("MongoDB + Prisma ORM - lib/db.ts")]
+        Starters["Starter Templates - vibecode-starters"]
     end
 
-    UI_Dash -->|Route Auth Check| MW
-    Headers -->|Enables SharedArrayBuffer| VFS
-    MW -->|Session & OAuth Flow| AuthHandler
+    UI_Dash -->|"Route auth check"| MW
+    Headers -->|"Enables SharedArrayBuffer"| VFS
+    MW -->|"Session & OAuth flow"| AuthHandler
 
-    UI_Dash -->|Playground CRUD & Stars| Actions
-    Explorer -->|Save / Load Tree| Actions
-    Explorer -->|Initial Scaffold| TemplateAPI
-    Explorer -->|Sync Files| VFS
-    Monaco -->|Completion Requests| CompletionAPI
-    ChatUI -->|Chat Requests| ChatAPI
-    VFS -->|Streams Shell I/O| Term
-    VFS -->|server-ready URL| Preview
+    UI_Dash -->|"Playground CRUD & stars"| Actions
+    Explorer -->|"Save & load tree"| Actions
+    Explorer -->|"Initial scaffold"| TemplateAPI
+    Explorer -->|"Sync files"| VFS
+    Monaco -->|"Completion requests"| CompletionAPI
+    ChatUI -->|"Chat requests"| ChatAPI
+    VFS -->|"Streams shell IO"| Term
+    VFS -->|"Server-ready URL"| Preview
 
-    AuthHandler <--> OAuth
-    AuthHandler <--> DB
-    Actions <--> DB
-    TemplateAPI -->|Scans & serializes via os.tmpdir| Starters
-    TemplateAPI -->|Reads Playground record| DB
+    AuthHandler -->|"OAuth handshake"| OAuth
+    AuthHandler -->|"Users & accounts"| DB
+    Actions -->|"Read & write records"| DB
+    TemplateAPI -->|"Scans via os.tmpdir"| Starters
+    TemplateAPI -->|"Reads template type"| DB
     CompletionAPI --> AIGateway
     ChatAPI --> AIGateway
-    AIGateway -->|Primary when GEMINI_API_KEY set| Gemini
-    AIGateway -->|Fallback when offline / no key| Ollama
+    AIGateway -->|"Primary with GEMINI_API_KEY"| Gemini
+    AIGateway -->|"Fallback without key"| Ollama
 ```
 
 ### Architectural Layers
